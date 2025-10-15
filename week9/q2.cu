@@ -1,7 +1,6 @@
-#include <iostream>
-#include <vector>
+#include <stdio.h>
+#include <stdlib.h>
 
-// Kernel a: Each thread computes one row of the resultant matrix.
 __global__ void addMatrixByRow(const int* A, const int* B, int* C, int M, int N) {
     int row = blockIdx.x * blockDim.x + threadIdx.x;
     if (row < M) {
@@ -12,7 +11,6 @@ __global__ void addMatrixByRow(const int* A, const int* B, int* C, int M, int N)
     }
 }
 
-// Kernel b: Each thread computes one column of the resultant matrix.
 __global__ void addMatrixByCol(const int* A, const int* B, int* C, int M, int N) {
     int col = blockIdx.x * blockDim.x + threadIdx.x;
     if (col < N) {
@@ -23,7 +21,6 @@ __global__ void addMatrixByCol(const int* A, const int* B, int* C, int M, int N)
     }
 }
 
-// Kernel c: Each element of the resultant matrix is computed by one thread.
 __global__ void addMatrixByElement(const int* A, const int* B, int* C, int M, int N) {
     int row = blockIdx.y * blockDim.y + threadIdx.y;
     int col = blockIdx.x * blockDim.x + threadIdx.x;
@@ -34,46 +31,48 @@ __global__ void addMatrixByElement(const int* A, const int* B, int* C, int M, in
     }
 }
 
-void printMatrix(const std::vector<int>& matrix, int M, int N) {
+void printMatrix(const int* matrix, int M, int N) {
     for (int i = 0; i < M; ++i) {
         for (int j = 0; j < N; ++j) {
-            std::cout << matrix[i * N + j] << "\t";
+            printf("%d\t", matrix[i * N + j]);
         }
-        std::cout << std::endl;
+        printf("\n");
     }
 }
 
 int main() {
     int M, N;
-    std::cout << "Enter the number of rows (M): ";
-    std::cin >> M;
-    std::cout << "Enter the number of columns (N): ";
-    std::cin >> N;
+    printf("Enter the number of rows (M): ");
+    scanf("%d", &M);
+    printf("Enter the number of columns (N): ");
+    scanf("%d", &N);
 
     size_t size = M * N * sizeof(int);
-    std::vector<int> h_A(M * N), h_B(M * N), h_C(M * N);
+    int *h_A = (int*)malloc(size);
+    int *h_B = (int*)malloc(size);
+    int *h_C = (int*)malloc(size);
 
-    std::cout << "Enter elements for Matrix A:" << std::endl;
-    for (int i = 0; i < M * N; ++i) std::cin >> h_A[i];
+    printf("Enter elements for Matrix A:\n");
+    for (int i = 0; i < M * N; ++i) scanf("%d", &h_A[i]);
 
-    std::cout << "Enter elements for Matrix B:" << std::endl;
-    for (int i = 0; i < M * N; ++i) std::cin >> h_B[i];
+    printf("Enter elements for Matrix B:\n");
+    for (int i = 0; i < M * N; ++i) scanf("%d", &h_B[i]);
 
     int *d_A, *d_B, *d_C;
     cudaMalloc((void**)&d_A, size);
     cudaMalloc((void**)&d_B, size);
     cudaMalloc((void**)&d_C, size);
 
-    cudaMemcpy(d_A, h_A.data(), size, cudaMemcpyHostToDevice);
-    cudaMemcpy(d_B, h_B.data(), size, cudaMemcpyHostToDevice);
+    cudaMemcpy(d_A, h_A, size, cudaMemcpyHostToDevice);
+    cudaMemcpy(d_B, h_B, size, cudaMemcpyHostToDevice);
 
     int choice;
-    std::cout << "\nChoose the method for matrix addition:" << std::endl;
-    std::cout << "1. Each row by one thread" << std::endl;
-    std::cout << "2. Each column by one thread" << std::endl;
-    std::cout << "3. Each element by one thread" << std::endl;
-    std::cout << "Enter your choice (1-3): ";
-    std::cin >> choice;
+    printf("\nChoose the method for matrix addition:\n");
+    printf("1. Each row by one thread\n");
+    printf("2. Each column by one thread\n");
+    printf("3. Each element by one thread\n");
+    printf("Enter your choice (1-3): ");
+    scanf("%d", &choice);
 
     switch (choice) {
         case 1: {
@@ -98,21 +97,27 @@ int main() {
             break;
         }
         default:
-            std::cout << "Invalid choice." << std::endl;
+            printf("Invalid choice.\n");
             cudaFree(d_A);
             cudaFree(d_B);
             cudaFree(d_C);
+            free(h_A);
+            free(h_B);
+            free(h_C);
             return 1;
     }
 
-    cudaMemcpy(h_C.data(), d_C, size, cudaMemcpyDeviceToHost);
+    cudaMemcpy(h_C, d_C, size, cudaMemcpyDeviceToHost);
 
-    std::cout << "\nResultant Matrix C:" << std::endl;
+    printf("\nResultant Matrix C:\n");
     printMatrix(h_C, M, N);
 
     cudaFree(d_A);
     cudaFree(d_B);
     cudaFree(d_C);
+    free(h_A);
+    free(h_B);
+    free(h_C);
 
     return 0;
 }

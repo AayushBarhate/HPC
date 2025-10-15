@@ -1,7 +1,6 @@
-#include <iostream>
-#include <vector>
+#include <stdio.h>
+#include <stdlib.h>
 
-// Kernel a: Each thread computes one row of the resultant matrix.
 __global__ void multiplyMatrixByRow(const int* A, const int* B, int* C, int M, int N, int P) {
     int row = blockIdx.x * blockDim.x + threadIdx.x;
     if (row < M) {
@@ -15,7 +14,6 @@ __global__ void multiplyMatrixByRow(const int* A, const int* B, int* C, int M, i
     }
 }
 
-// Kernel b: Each thread computes one column of the resultant matrix.
 __global__ void multiplyMatrixByCol(const int* A, const int* B, int* C, int M, int N, int P) {
     int col = blockIdx.x * blockDim.x + threadIdx.x;
     if (col < P) {
@@ -29,7 +27,6 @@ __global__ void multiplyMatrixByCol(const int* A, const int* B, int* C, int M, i
     }
 }
 
-// Kernel c: Each element of the resultant matrix is computed by one thread.
 __global__ void multiplyMatrixByElement(const int* A, const int* B, int* C, int M, int N, int P) {
     int row = blockIdx.y * blockDim.y + threadIdx.y;
     int col = blockIdx.x * blockDim.x + threadIdx.x;
@@ -43,45 +40,47 @@ __global__ void multiplyMatrixByElement(const int* A, const int* B, int* C, int 
     }
 }
 
-void printMatrix(const std::vector<int>& matrix, int rows, int cols) {
+void printMatrix(const int* matrix, int rows, int cols) {
     for (int i = 0; i < rows; ++i) {
         for (int j = 0; j < cols; ++j) {
-            std::cout << matrix[i * cols + j] << "\t";
+            printf("%d\t", matrix[i * cols + j]);
         }
-        std::cout << std::endl;
+        printf("\n");
     }
 }
 
 int main() {
     int M, N, P;
-    std::cout << "Enter dimensions for Matrix A (M N): ";
-    std::cin >> M >> N;
-    std::cout << "Enter dimensions for Matrix B (N P): ";
-    std::cin >> N >> P;
+    printf("Enter dimensions for Matrix A (M N): ");
+    scanf("%d %d", &M, &N);
+    printf("Enter dimensions for Matrix B (N P): ");
+    scanf("%d %d", &N, &P);
 
-    std::vector<int> h_A(M * N), h_B(N * P), h_C(M * P);
+    int* h_A = (int*)malloc(M * N * sizeof(int));
+    int* h_B = (int*)malloc(N * P * sizeof(int));
+    int* h_C = (int*)malloc(M * P * sizeof(int));
 
-    std::cout << "Enter elements for Matrix A (" << M * N << " values):" << std::endl;
-    for (int i = 0; i < M * N; ++i) std::cin >> h_A[i];
+    printf("Enter elements for Matrix A (%d values):\n", M * N);
+    for (int i = 0; i < M * N; ++i) scanf("%d", &h_A[i]);
 
-    std::cout << "Enter elements for Matrix B (" << N * P << " values):" << std::endl;
-    for (int i = 0; i < N * P; ++i) std::cin >> h_B[i];
+    printf("Enter elements for Matrix B (%d values):\n", N * P);
+    for (int i = 0; i < N * P; ++i) scanf("%d", &h_B[i]);
 
     int *d_A, *d_B, *d_C;
     cudaMalloc((void**)&d_A, M * N * sizeof(int));
     cudaMalloc((void**)&d_B, N * P * sizeof(int));
     cudaMalloc((void**)&d_C, M * P * sizeof(int));
 
-    cudaMemcpy(d_A, h_A.data(), M * N * sizeof(int), cudaMemcpyHostToDevice);
-    cudaMemcpy(d_B, h_B.data(), N * P * sizeof(int), cudaMemcpyHostToDevice);
+    cudaMemcpy(d_A, h_A, M * N * sizeof(int), cudaMemcpyHostToDevice);
+    cudaMemcpy(d_B, h_B, N * P * sizeof(int), cudaMemcpyHostToDevice);
 
     int choice;
-    std::cout << "\nChoose the method for matrix multiplication:" << std::endl;
-    std::cout << "1. Each row by one thread" << std::endl;
-    std::cout << "2. Each column by one thread" << std::endl;
-    std::cout << "3. Each element by one thread" << std::endl;
-    std::cout << "Enter your choice (1-3): ";
-    std::cin >> choice;
+    printf("\nChoose the method for matrix multiplication:\n");
+    printf("1. Each row by one thread\n");
+    printf("2. Each column by one thread\n");
+    printf("3. Each element by one thread\n");
+    printf("Enter your choice (1-3): ");
+    scanf("%d", &choice);
 
     cudaError_t err = cudaSuccess;
 
@@ -108,26 +107,32 @@ int main() {
             break;
         }
         default:
-            std::cout << "Invalid choice." << std::endl;
+            printf("Invalid choice.\n");
             cudaFree(d_A);
             cudaFree(d_B);
             cudaFree(d_C);
+            free(h_A);
+            free(h_B);
+            free(h_C);
             return 1;
     }
     
     err = cudaGetLastError();
     if (err != cudaSuccess) {
-        std::cerr << "CUDA error after kernel launch: " << cudaGetErrorString(err) << std::endl;
+        printf("CUDA error after kernel launch: %s\n", cudaGetErrorString(err));
     }
 
-    cudaMemcpy(h_C.data(), d_C, M * P * sizeof(int), cudaMemcpyDeviceToHost);
+    cudaMemcpy(h_C, d_C, M * P * sizeof(int), cudaMemcpyDeviceToHost);
 
-    std::cout << "\nResultant Matrix C:" << std::endl;
+    printf("\nResultant Matrix C:\n");
     printMatrix(h_C, M, P);
 
     cudaFree(d_A);
     cudaFree(d_B);
     cudaFree(d_C);
+    free(h_A);
+    free(h_B);
+    free(h_C);
 
     return 0;
 }

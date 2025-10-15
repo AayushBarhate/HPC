@@ -1,7 +1,6 @@
-#include <iostream>
-#include <string>
-#include <vector>
-#include <sstream>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 __global__ void reverseWordsKernel(const char* d_in, char* d_out, const int* d_word_starts, const int* d_word_lengths, int num_words) {
     int idx = blockIdx.x * blockDim.x + threadIdx.x;
@@ -17,32 +16,33 @@ __global__ void reverseWordsKernel(const char* d_in, char* d_out, const int* d_w
 }
 
 int main() {
-    std::string input_str;
-    std::cout << "Enter a string: ";
-    std::getline(std::cin, input_str);
+    char input_str[1024];
+    printf("Enter a string: ");
+    fgets(input_str, 1024, stdin);
+    input_str[strcspn(input_str, "\n")] = 0;
 
-    std::vector<int> h_word_starts;
-    std::vector<int> h_word_lengths;
+    int h_word_starts[100], h_word_lengths[100];
+    int num_words = 0;
     
-    std::string temp_str = input_str;
+    int str_len = strlen(input_str);
     int current_pos = 0;
-    while(current_pos < temp_str.length()){
-        size_t word_start = temp_str.find_first_not_of(' ', current_pos);
-        if(word_start == std::string::npos) break;
-        size_t word_end = temp_str.find_first_of(' ', word_start);
-        if(word_end == std::string::npos) word_end = temp_str.length();
+    
+    while(current_pos < str_len) {
+        while(current_pos < str_len && input_str[current_pos] == ' ') current_pos++;
+        if(current_pos >= str_len) break;
         
-        h_word_starts.push_back(word_start);
-        h_word_lengths.push_back(word_end - word_start);
-        current_pos = word_end;
+        int word_start = current_pos;
+        
+        while(current_pos < str_len && input_str[current_pos] != ' ') current_pos++;
+        int word_end = current_pos;
+        
+        h_word_starts[num_words] = word_start;
+        h_word_lengths[num_words] = word_end - word_start;
+        num_words++;
     }
 
-    int num_words = h_word_starts.size();
-    int str_len = input_str.length();
-
-    char* h_out = new char[str_len + 1];
-    input_str.copy(h_out, str_len);
-    h_out[str_len] = '\0';
+    char* h_out = (char*)malloc(str_len + 1);
+    memcpy(h_out, input_str, str_len + 1);
 
     char *d_in, *d_out;
     int *d_word_starts, *d_word_lengths;
@@ -52,10 +52,10 @@ int main() {
     cudaMalloc((void**)&d_word_starts, num_words * sizeof(int));
     cudaMalloc((void**)&d_word_lengths, num_words * sizeof(int));
 
-    cudaMemcpy(d_in, input_str.c_str(), str_len, cudaMemcpyHostToDevice);
+    cudaMemcpy(d_in, input_str, str_len, cudaMemcpyHostToDevice);
     cudaMemcpy(d_out, h_out, str_len, cudaMemcpyHostToDevice);
-    cudaMemcpy(d_word_starts, h_word_starts.data(), num_words * sizeof(int), cudaMemcpyHostToDevice);
-    cudaMemcpy(d_word_lengths, h_word_lengths.data(), num_words * sizeof(int), cudaMemcpyHostToDevice);
+    cudaMemcpy(d_word_starts, h_word_starts, num_words * sizeof(int), cudaMemcpyHostToDevice);
+    cudaMemcpy(d_word_lengths, h_word_lengths, num_words * sizeof(int), cudaMemcpyHostToDevice);
 
     int threadsPerBlock = 256;
     int blocksPerGrid = (num_words + threadsPerBlock - 1) / threadsPerBlock;
@@ -64,13 +64,13 @@ int main() {
 
     cudaMemcpy(h_out, d_out, str_len, cudaMemcpyDeviceToHost);
 
-    std::cout << "Reversed words string: " << h_out << std::endl;
+    printf("Reversed words string: %s\n", h_out);
 
     cudaFree(d_in);
     cudaFree(d_out);
     cudaFree(d_word_starts);
     cudaFree(d_word_lengths);
-    delete[] h_out;
+    free(h_out);
 
     return 0;
 }

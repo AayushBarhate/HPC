@@ -1,6 +1,5 @@
-#include <iostream>
-#include <vector>
-#include <cmath>
+#include <stdio.h>
+#include <stdlib.h>
 
 __device__ int int_pow(int base, int exp) {
     int res = 1;
@@ -22,36 +21,36 @@ __global__ void matrixPowerKernel(int* matrix, int M, int N) {
     }
 }
 
-void printMatrix(const std::vector<int>& matrix, int M, int N) {
+void printMatrix(const int* matrix, int M, int N) {
     for (int i = 0; i < M; ++i) {
         for (int j = 0; j < N; ++j) {
-            std::cout << matrix[i * N + j] << "\t";
+            printf("%d\t", matrix[i * N + j]);
         }
-        std::cout << std::endl;
+        printf("\n");
     }
 }
 
 int main() {
     int M, N;
-    std::cout << "Enter the number of rows (M): ";
-    std::cin >> M;
-    std::cout << "Enter the number of columns (N): ";
-    std::cin >> N;
+    printf("Enter the number of rows (M): ");
+    scanf("%d", &M);
+    printf("Enter the number of columns (N): ");
+    scanf("%d", &N);
 
-    std::vector<int> h_matrix(M * N);
-    std::cout << "Enter the matrix elements (" << M * N << " values):" << std::endl;
+    int* h_matrix = (int*)malloc(M * N * sizeof(int));
+    printf("Enter the matrix elements (%d values):\n", M * N);
     for (int i = 0; i < M * N; ++i) {
-        std::cin >> h_matrix[i];
+        scanf("%d", &h_matrix[i]);
     }
 
-    std::cout << "\nOriginal Matrix:" << std::endl;
+    printf("\nOriginal Matrix:\n");
     printMatrix(h_matrix, M, N);
 
     int* d_matrix;
     size_t size = M * N * sizeof(int);
     cudaMalloc((void**)&d_matrix, size);
 
-    cudaMemcpy(d_matrix, h_matrix.data(), size, cudaMemcpyHostToDevice);
+    cudaMemcpy(d_matrix, h_matrix, size, cudaMemcpyHostToDevice);
 
     dim3 threadsPerBlock(16, 16);
     dim3 blocksPerGrid(
@@ -61,11 +60,12 @@ int main() {
 
     matrixPowerKernel<<<blocksPerGrid, threadsPerBlock>>>(d_matrix, M, N);
 
-    cudaMemcpy(h_matrix.data(), d_matrix, size, cudaMemcpyDeviceToHost);
+    cudaMemcpy(h_matrix, d_matrix, size, cudaMemcpyDeviceToHost);
 
-    std::cout << "\nModified Matrix:" << std::endl;
+    printf("\nModified Matrix:\n");
     printMatrix(h_matrix, M, N);
 
+    free(h_matrix);
     cudaFree(d_matrix);
 
     return 0;

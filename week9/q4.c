@@ -1,7 +1,6 @@
-#include <iostream>
-#include <vector>
-#include <fstream>
-#include <string>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #ifdef __APPLE__
 #include <OpenCL/cl.h>
@@ -9,30 +8,31 @@
 #include <CL/cl.h>
 #endif
 
-void printMatrix(const std::vector<int>& matrix, int M, int N) {
+void printMatrix(const int* matrix, int M, int N) {
     for (int i = 0; i < M; ++i) {
         for (int j = 0; j < N; ++j) {
-            std::cout << matrix[i * N + j] << "\t";
+            printf("%d\t", matrix[i * N + j]);
         }
-        std::cout << std::endl;
+        printf("\n");
     }
 }
 
 int main() {
     int M, N;
-    std::cout << "Enter the number of rows (M): ";
-    std::cin >> M;
-    std::cout << "Enter the number of columns (N): ";
-    std::cin >> N;
+    printf("Enter the number of rows (M): ");
+    scanf("%d", &M);
+    printf("Enter the number of columns (N): ");
+    scanf("%d", &N);
 
-    std::vector<int> h_A(M * N);
-    std::vector<int> h_B(M * N);
-    std::cout << "Enter the matrix elements (" << M * N << " values):" << std::endl;
+    int* h_A = (int*)malloc(M * N * sizeof(int));
+    int* h_B = (int*)malloc(M * N * sizeof(int));
+    
+    printf("Enter the matrix elements (%d values):\n", M * N);
     for (int i = 0; i < M * N; ++i) {
-        std::cin >> h_A[i];
+        scanf("%d", &h_A[i]);
     }
 
-    std::cout << "\nOriginal Matrix A:" << std::endl;
+    printf("\nOriginal Matrix A:\n");
     printMatrix(h_A, M, N);
 
     cl_int err;
@@ -43,38 +43,44 @@ int main() {
     cl_device_id device;
     err = clGetDeviceIDs(platform, CL_DEVICE_TYPE_GPU, 1, &device, NULL);
     if (err != CL_SUCCESS) {
-        std::cerr << "Error: Failed to locate a GPU device." << std::endl;
+        printf("Error: Failed to locate a GPU device.\n");
         return EXIT_FAILURE;
     }
 
     cl_context context = clCreateContext(NULL, 1, &device, NULL, NULL, &err);
     cl_command_queue queue = clCreateCommandQueue(context, device, 0, &err);
 
-    std::ifstream kernelFile("kernel.cl");
-    if (!kernelFile.is_open()) {
-        std::cerr << "Error: Could not open kernel file 'kernel.cl'." << std::endl;
+    FILE* kernelFile = fopen("kernel.cl", "r");
+    if (!kernelFile) {
+        printf("Error: Could not open kernel file 'kernel.cl'.\n");
         return EXIT_FAILURE;
     }
-    std::string kernelSource(std::istreambuf_iterator<char>(kernelFile), (std::istreambuf_iterator<char>()));
-    const char* kernelSourcePtr = kernelSource.c_str();
-    size_t kernelSourceSize = kernelSource.size();
+    
+    fseek(kernelFile, 0, SEEK_END);
+    size_t kernelSourceSize = ftell(kernelFile);
+    rewind(kernelFile);
+    
+    char* kernelSourcePtr = (char*)malloc(kernelSourceSize + 1);
+    fread(kernelSourcePtr, 1, kernelSourceSize, kernelFile);
+    kernelSourcePtr[kernelSourceSize] = '\0';
+    fclose(kernelFile);
 
-    cl_program program = clCreateProgramWithSource(context, 1, &kernelSourcePtr, &kernelSourceSize, &err);
+    cl_program program = clCreateProgramWithSource(context, 1, (const char**)&kernelSourcePtr, &kernelSourceSize, &err);
     err = clBuildProgram(program, 1, &device, NULL, NULL, NULL);
     if (err != CL_SUCCESS) {
-        std::cerr << "Error: Failed to build program." << std::endl;
-        // Optional: Get build log
+        printf("Error: Failed to build program.\n");
         size_t log_size;
         clGetProgramBuildInfo(program, device, CL_PROGRAM_BUILD_LOG, 0, NULL, &log_size);
-        std::vector<char> log(log_size);
-        clGetProgramBuildInfo(program, device, CL_PROGRAM_BUILD_LOG, log_size, log.data(), NULL);
-        std::cerr << log.data() << std::endl;
+        char* log = (char*)malloc(log_size);
+        clGetProgramBuildInfo(program, device, CL_PROGRAM_BUILD_LOG, log_size, log, NULL);
+        printf("%s\n", log);
+        free(log);
         return EXIT_FAILURE;
     }
 
     cl_kernel kernel = clCreateKernel(program, "complement_matrix", &err);
     if (!kernel || err != CL_SUCCESS) {
-        std::cerr << "Error: Failed to create kernel." << std::endl;
+        printf("Error: Failed to create kernel.\n");
         return EXIT_FAILURE;
     }
 
@@ -82,7 +88,7 @@ int main() {
     cl_mem d_A = clCreateBuffer(context, CL_MEM_READ_ONLY, size, NULL, &err);
     cl_mem d_B = clCreateBuffer(context, CL_MEM_WRITE_ONLY, size, NULL, &err);
 
-    clEnqueueWriteBuffer(queue, d_A, CL_TRUE, 0, size, h_A.data(), 0, NULL, NULL);
+    clEnqueueWriteBuffer(queue, d_A, CL_TRUE, 0, size, h_A, 0, NULL, NULL);
 
     clSetKernelArg(kernel, 0, sizeof(cl_mem), &d_A);
     clSetKernelArg(kernel, 1, sizeof(cl_mem), &d_B);
@@ -93,9 +99,9 @@ int main() {
     clEnqueueNDRangeKernel(queue, kernel, 2, NULL, globalSize, NULL, 0, NULL, NULL);
     clFinish(queue);
 
-    clEnqueueReadBuffer(queue, d_B, CL_TRUE, 0, size, h_B.data(), 0, NULL, NULL);
+    clEnqueueReadBuffer(queue, d_B, CL_TRUE, 0, size, h_B, 0, NULL, NULL);
 
-    std::cout << "\nModified Matrix B:" << std::endl;
+    printf("\nModified Matrix B:\n");
     printMatrix(h_B, M, N);
 
     clReleaseMemObject(d_A);
@@ -104,6 +110,10 @@ int main() {
     clReleaseProgram(program);
     clReleaseCommandQueue(queue);
     clReleaseContext(context);
+    
+    free(h_A);
+    free(h_B);
+    free(kernelSourcePtr);
 
     return 0;
 }
