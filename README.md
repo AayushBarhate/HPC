@@ -12,7 +12,9 @@ This repository contains implementations of various High Performance Computing (
 - [Week 6 - MPI Advanced](#week-6---mpi-advanced)
 - [Week 7 - CUDA Introduction](#week-7---cuda-introduction)
 - [Week 8 - CUDA Advanced](#week-8---cuda-advanced)
-- [Week 9 - OpenCL](#week-9---opencl)
+- [Week 9 - CUDA and OpenCL](#week-9---cuda-and-opencl)
+- [Week 10 - CUDA Matrix Operations](#week-10---cuda-matrix-operations)
+- [Week 11 - CUDA Optimization Techniques](#week-11---cuda-optimization-techniques)
 
 ## Week 1 - OpenMP Basics
 
@@ -88,4 +90,17 @@ This repository contains implementations of various High Performance Computing (
 - [Q1: Matrix Power Operation (CUDA)](week9/q1.cu) - Raises each matrix element to a power based on its row number
 - [Q2: Matrix Addition Kernels (CUDA)](week9/q2.cu) - Three different CUDA implementations for matrix addition
 - [Q3: Matrix Multiplication Kernels (CUDA)](week9/q3.cu) - Three different CUDA implementations for matrix multiplication
-- [Q4: Matrix Complement (OpenCL)](week9/q4.cpp) - Uses OpenCL to compute complement of non-border elements in a matrix
+- [Q4: Matrix Complement (OpenCL)](week9/q4.c) - Uses OpenCL to compute complement of non-border elements in a matrix
+- [OpenCL Kernel](week9/kernel.cl) - OpenCL kernel for matrix complement operation
+
+## Week 10 - CUDA Matrix Operations
+
+- [Q1: Matrix Multiplication with 2D Grid and 2D Block](week10/q1.cu) - Parallel matrix multiplication using 2D thread organization
+- [Q2: 2D Convolution](week10/q2.cu) - 2D convolution operation with mask kernel
+- [Q3: Sparse Matrix-Vector Multiplication (CSR)](week10/q3.cu) - Sparse matrix multiplication using Compressed Sparse Row format
+
+## Week 11 - CUDA Optimization Techniques
+
+- [Q1: 1D Convolution with Constant Memory](week11/q1.cu) - Optimized convolution using constant memory for mask
+- [Q2: Tiled 1D Convolution](week11/q2.cu) - High-performance convolution using shared memory tiling
+- [Q3: Inclusive Scan Algorithm](week11/q3.cu) - Parallel prefix sum implementation
